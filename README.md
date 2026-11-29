@@ -79,6 +79,10 @@ This project builds on work from the open-source community:
 - [Shields.io](https://shields.io/) — README badges.
 - [OneCompiler](https://onecompiler.com/c) — inspiration for the compiler playground layout. This project is not affiliated with or endorsed by OneCompiler.
 
+## License
+
+Released under the [MIT license](LICENSE). Third-party dependencies remain under their own licenses; see the Credits section for attributions.
+
 ## Tests
 
 ```bash
