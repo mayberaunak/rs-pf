@@ -241,7 +241,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand"><span className="logo">C</span><span>C Playground</span></div>
+        <div className="brand"><span className="logo">C</span><span>Raunak's Compiler</span></div>
         <div className="header-actions">
           <label className="field-label" htmlFor="example">Example</label>
           <select id="example" value={example} onChange={(event) => handleExample(event.target.value)}>
@@ -298,6 +298,9 @@ export default function App() {
       <footer className="footer">
         <span>Runs entirely in your browser — your code is never uploaded.</span>
         <span className="sandbox-note">Browser sandbox: no files or network, wasm32 <code>long</code> is 4 bytes, stdin is a fixed buffer. Limits: 64 KiB source · 16 KiB STDIN · 1 MiB output per stream.</span>
+        <span className="footer-link">
+          Built by Raunak — <a href="https://raunak.pntr.dev" target="_blank" rel="noreferrer">more projects and notes at raunak.pntr.dev</a>
+        </span>
       </footer>
     </div>
   );

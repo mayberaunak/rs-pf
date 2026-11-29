@@ -1,6 +1,6 @@
-# C Playground
+# Raunak's Compiler
 
-A public C compiler playground that runs entirely in the browser. Write C, press **Run**, and see compiler diagnostics and program output without sending your code to a server.
+A public C compiler playground by Raunak that runs entirely in the browser. Write C, press **Run**, and see compiler diagnostics and program output without sending your code to a server.
 
 The compilation and execution happen in a Web Worker: Clang 21 (built to WebAssembly by YoWASP) compiles `main.c` to a `wasm32-wasip1` module, and a small WASI shim connects `stdin`, `stdout`, and `stderr` to the page. The site itself is static files only.
 
