@@ -50,6 +50,12 @@ Upload the contents of `dist/` to any static host: GitHub Pages, Netlify, Vercel
 
 Vite is configured with `base: './'` so the built site works from a subdirectory. If your host requires an absolute base (for example a GitHub Pages project site at `https://user.github.io/repo/`), change `base` in `vite.config.ts` to `'/repo/'` before building. Share links and drafts work at either base.
 
+## Deploying to Vercel
+
+This repo is Vercel-ready: `vercel.json` sets the Vite framework, `npm run build` as the build command, and `dist` as the output directory. Import the GitHub repo in Vercel and deploy with the defaults; no environment variables, serverless functions, or rewrite rules are needed.
+
+The build copies the Clang toolchain into `dist/`, so the first deploy may take a little longer. Vercel serves the hashed assets and `dist/toolchain/` as static files. Share links use URL fragments, so no SPA fallback is required.
+
 ## Browser sandbox limitations
 
 Compiled programs run with no real operating system access:
@@ -61,6 +67,17 @@ Compiled programs run with no real operating system access:
 - Output is capped at 1 MiB; source at 64 KiB; stdin at 16 KiB.
 
 These limits are also shown in the app footer so users are not surprised.
+
+## Credits
+
+This project builds on work from the open-source community:
+
+- [Clang/LLVM](https://clang.llvm.org/) and [YoWASP Clang](https://github.com/YoWASP/clang) — compiler and WebAssembly build.
+- [browser_wasi_shim](https://github.com/bjorn3/browser_wasi_shim) by bjorn3 — WASI bridge for `stdin`, `stdout`, and `stderr`.
+- [CodeMirror](https://codemirror.net/) — browser code editor.
+- [React](https://react.dev/), [Vite](https://vite.dev/), and [TypeScript](https://www.typescriptlang.org/) — application stack.
+- [Shields.io](https://shields.io/) — README badges.
+- [OneCompiler](https://onecompiler.com/c) — inspiration for the compiler playground layout. This project is not affiliated with or endorsed by OneCompiler.
 
 ## Tests
 

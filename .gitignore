@@ -3,5 +3,12 @@ dist/
 public/toolchain/
 .worktrees/
 .superpowers/
+.vercel/
+.env
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.key
 *.local
 .DS_Store
