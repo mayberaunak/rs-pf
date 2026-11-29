@@ -60,19 +60,32 @@ test('forwards worker messages to handlers', () => {
   const { runner, workers, statuses, outputs, results, handlers } = setup();
   runner.run(request(1), handlers);
 
-  workers[0].emit({ type: 'status', phase: 'compiling' });
+  workers[0].emit({ type: 'status', phase: 'compiling', progress: 'Compiling…' });
   workers[0].emit({ type: 'output', stream: 'stdout', text: 'hi\n' });
   workers[0].emit({ type: 'result', exitCode: 0, truncated: false, durationMs: 12 });
 
-  assert.deepEqual(statuses, [{ type: 'status', phase: 'compiling' }]);
+  assert.deepEqual(statuses, [{ type: 'status', phase: 'compiling', progress: 'Compiling…' }]);
   assert.deepEqual(outputs, [{ type: 'output', stream: 'stdout', text: 'hi\n' }]);
   assert.deepEqual(results, [{ type: 'result', exitCode: 0, truncated: false, durationMs: 12 }]);
   runner.dispose();
 });
 
-test('terminates the worker on timeout', async () => {
+test('does not time out while the toolchain loads and compiles', async () => {
   const { runner, workers, errors, handlers } = setup({ timeoutMs: 20 });
   runner.run(request(1), handlers);
+  workers[0].emit({ type: 'status', phase: 'loading', progress: 'Downloading 10%' });
+  workers[0].emit({ type: 'status', phase: 'compiling', progress: 'Compiling…' });
+  await delay(60);
+
+  assert.equal(workers[0].terminated, false);
+  assert.deepEqual(errors, []);
+  runner.dispose();
+});
+
+test('terminates the worker only when the running phase times out', async () => {
+  const { runner, workers, errors, handlers } = setup({ timeoutMs: 20 });
+  runner.run(request(1), handlers);
+  workers[0].emit({ type: 'status', phase: 'running', progress: 'Running…' });
   await delay(60);
 
   assert.equal(workers[0].terminated, true);

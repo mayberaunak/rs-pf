@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-toolchain.mjs",
     "dev": "vite",
     "build": "node scripts/copy-toolchain.mjs && vite build",
     "preview": "vite preview",

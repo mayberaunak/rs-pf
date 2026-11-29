@@ -12,6 +12,7 @@ import {
   keymap,
   lineNumbers,
 } from '@codemirror/view';
+import { validateRunInput } from './lib/limits.ts';
 import { appendCapped } from './lib/output.ts';
 import { createRunner } from './lib/runner.ts';
 import { decodeShare, encodeShare } from './lib/share.ts';
@@ -165,6 +166,11 @@ export default function App() {
   };
 
   const handleRun = () => {
+    const invalid = validateRunInput(code, stdin);
+    if (invalid) {
+      setStatus(invalid);
+      return;
+    }
     runId.current += 1;
     setOutput('');
     setDiagnostics('');
@@ -181,13 +187,13 @@ export default function App() {
       },
       {
         onStatus: (message) => {
-          setStatus(
+          const fallback =
             message.phase === 'loading'
               ? 'Loading compiler…'
               : message.phase === 'compiling'
                 ? 'Compiling…'
-                : 'Running…',
-          );
+                : 'Running…';
+          setStatus(message.progress ?? fallback);
         },
         onOutput: (message) => {
           appendText(message.stream === 'diagnostics' ? setDiagnostics : setOutput, message.text);
@@ -216,18 +222,19 @@ export default function App() {
   };
 
   const handleReset = () => {
-    handleExample(DEFAULT_EXAMPLE);
     runner.cancel();
+    setRunning(false);
+    handleExample(DEFAULT_EXAMPLE);
   };
 
   const handleShare = async () => {
-    const hash = await encodeShare(code, stdin);
-    const link = `${location.origin}${location.pathname}${hash}`;
     try {
+      const hash = await encodeShare(code, stdin);
+      const link = `${location.origin}${location.pathname}${hash}`;
       await navigator.clipboard.writeText(link);
       setStatus('Link copied to clipboard');
-    } catch {
-      setStatus(link);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Could not create a link');
     }
   };
 
@@ -290,7 +297,7 @@ export default function App() {
 
       <footer className="footer">
         <span>Runs entirely in your browser — your code is never uploaded.</span>
-        <span className="sandbox-note">Browser sandbox: no files or network, wasm32 <code>long</code> is 4 bytes, stdin is a fixed buffer.</span>
+        <span className="sandbox-note">Browser sandbox: no files or network, wasm32 <code>long</code> is 4 bytes, stdin is a fixed buffer. Limits: 64 KiB source · 16 KiB STDIN · 1 MiB output per stream.</span>
       </footer>
     </div>
   );

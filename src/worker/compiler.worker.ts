@@ -1,6 +1,6 @@
 import { ConsoleStdout, File, OpenFile, WASI } from '@bjorn3/browser_wasi_shim';
 import { buildClangArgs } from '../lib/flags.ts';
-import { appendCapped } from '../lib/output.ts';
+import { createBatchedEmitter, createOutputCap, formatDownloadProgress } from '../lib/output.ts';
 import type { RunRequest, WorkerMessage } from './messages.ts';
 
 const OUTPUT_CAP = 1024 * 1024;
@@ -10,20 +10,19 @@ const post = (message: WorkerMessage) => self.postMessage(message);
 
 type Stream = 'stdout' | 'stderr' | 'diagnostics';
 
-/** Keeps a 1 MiB UTF-8 cap per stream and emits only the text that fit. */
+/** Keeps a 1 MiB UTF-8 cap per stream and batches messages to the page. */
 function cappedEmitter(stream: Stream) {
-  let text = '';
-  let truncated = false;
+  const cap = createOutputCap(OUTPUT_CAP);
+  const batch = createBatchedEmitter((text) => post({ type: 'output', stream, text }));
   return {
     emit(line: string) {
-      const result = appendCapped(text, line, OUTPUT_CAP);
-      const appended = result.text.slice(text.length);
-      text = result.text;
-      truncated = truncated || result.truncated;
-      if (appended) post({ type: 'output', stream, text: appended });
+      batch.append(cap.append(line));
+    },
+    flush() {
+      batch.flush();
     },
     get truncated() {
-      return truncated;
+      return cap.truncated;
     },
   };
 }
@@ -56,6 +55,29 @@ class LineBuffer {
   }
 }
 
+type ClangOptions = {
+  stdout?: (bytes: Uint8Array | null) => void;
+  stderr?: (bytes: Uint8Array | null) => void;
+  decodeASCII?: boolean;
+  fetchProgress?: (status: { doneLength: number; totalLength: number }) => void;
+};
+
+type ToolchainBundle = {
+  commands: Record<
+    string,
+    (
+      args: string[],
+      files: Record<string, string | Uint8Array>,
+      options?: ClangOptions,
+    ) => Promise<Record<string, Uint8Array | string>>
+  >;
+  runLLVM(
+    args: string[],
+    files: Record<string, string | Uint8Array>,
+    options?: ClangOptions,
+  ): Promise<Record<string, Uint8Array | string>>;
+};
+
 self.onmessage = async (event: MessageEvent<RunRequest>) => {
   const request = event.data;
   if (request?.type !== 'run') return;
@@ -71,23 +93,27 @@ self.onmessage = async (event: MessageEvent<RunRequest>) => {
   });
 
   try {
-    post({ type: 'status', phase: 'loading', progress: 'Loading Clang 21' });
-    const bundle = (await import(/* @vite-ignore */ request.toolchainUrl)) as {
-      commands: Record<
-        string,
-        (
-          args: string[],
-          files: Record<string, string | Uint8Array>,
-          options?: {
-            stdout?: (bytes: Uint8Array | null) => void;
-            stderr?: (bytes: Uint8Array | null) => void;
-            decodeASCII?: boolean;
-          },
-        ) => Promise<Record<string, Uint8Array | string>>
-      >;
-    };
+    post({ type: 'status', phase: 'loading', progress: 'Loading Clang 21…' });
+    const bundle = (await import(/* @vite-ignore */ request.toolchainUrl)) as ToolchainBundle;
 
-    post({ type: 'status', phase: 'compiling', progress: 'Compiling main.c' });
+    // commands.clang internally calls `clang -###` without forwarding fetchProgress,
+    // so prefetch the toolchain here to surface real download progress.
+    await bundle.runLLVM(
+      ['clang', '-###', 'main.c'],
+      { 'main.c': request.code },
+      {
+        fetchProgress: ({ doneLength, totalLength }) =>
+          post({
+            type: 'status',
+            phase: 'loading',
+            progress: formatDownloadProgress(doneLength, totalLength),
+          }),
+        stdout() {},
+        stderr() {},
+      },
+    );
+
+    post({ type: 'status', phase: 'compiling', progress: 'Compiling main.c…' });
     const files = await bundle.commands['clang'](
       buildClangArgs(request.standard, []),
       { 'main.c': request.code },
@@ -98,6 +124,7 @@ self.onmessage = async (event: MessageEvent<RunRequest>) => {
       },
     );
     diagnosticBuffer.flush();
+    diagnostics.flush();
 
     const compiled = files['main.wasm'];
     if (!compiled) {
@@ -109,7 +136,7 @@ self.onmessage = async (event: MessageEvent<RunRequest>) => {
       return;
     }
 
-    post({ type: 'status', phase: 'running', progress: 'Running main.wasm' });
+    post({ type: 'status', phase: 'running', progress: 'Running main.wasm…' });
     const binary = new Uint8Array(
       compiled instanceof Uint8Array ? compiled : encoder.encode(String(compiled)),
     );
@@ -131,6 +158,8 @@ self.onmessage = async (event: MessageEvent<RunRequest>) => {
     const exitCode = wasi.start(instance as Parameters<typeof wasi.start>[0]);
     stdoutBuffer.flush();
     stderrBuffer.flush();
+    stdout.flush();
+    stderr.flush();
 
     post({
       type: 'result',
@@ -139,6 +168,9 @@ self.onmessage = async (event: MessageEvent<RunRequest>) => {
       durationMs: Math.round(performance.now() - startedAt),
     });
   } catch (error) {
+    stdout.flush();
+    stderr.flush();
+    diagnostics.flush();
     post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
   }
 };

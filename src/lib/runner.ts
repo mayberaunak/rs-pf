@@ -64,6 +64,14 @@ export function createRunner(options: RunnerOptions = {}): Runner {
     switch (data.type) {
       case 'status':
         handlers.onStatus(data);
+        // The sandbox limit applies to program execution, not to loading a large toolchain.
+        if (data.phase === 'running') {
+          clearTimer();
+          timer = setTimeout(() => {
+            stopWorker();
+            handlers.onError(`Timed out after ${formatSeconds(timeoutMs)} s`);
+          }, timeoutMs);
+        }
         break;
       case 'output':
         handlers.onOutput(data);
@@ -89,10 +97,6 @@ export function createRunner(options: RunnerOptions = {}): Runner {
       worker = current;
       current.onmessage = (event: MessageEvent) => dispatch(event.data, handlers);
       current.postMessage(request);
-      timer = setTimeout(() => {
-        stopWorker();
-        handlers.onError(`Timed out after ${formatSeconds(timeoutMs)} s`);
-      }, timeoutMs);
     },
     cancel() {
       stopWorker();
