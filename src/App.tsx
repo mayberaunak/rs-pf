@@ -40,7 +40,7 @@ const DRAFT_KEY = 'static-c-compiler.draft';
 const THEME_KEY = 'static-c-compiler.theme';
 const OUTPUT_CAP = 1024 * 1024;
 
-const loadDraft = (): { code: string; stdin: string; standard: string } | null => {
+const loadDraft = (): { code: string; stdin: string; standard: string; restored: boolean } | null => {
   try {
     const saved = localStorage.getItem(DRAFT_KEY);
     if (!saved) return null;
@@ -52,6 +52,7 @@ const loadDraft = (): { code: string; stdin: string; standard: string } | null =
       code: draft.code,
       stdin: draft.stdin,
       standard: typeof draft.standard === 'string' ? draft.standard : 'c17',
+      restored: true,
     };
   } catch {
     return null;
@@ -61,10 +62,18 @@ const loadDraft = (): { code: string; stdin: string; standard: string } | null =
 const formatDuration = (ms: number) => `${ms < 10 ? ms.toFixed(1) : Math.round(ms)} ms`;
 
 export default function App() {
-  const [code, setCode] = useState(EXAMPLES[DEFAULT_EXAMPLE].code);
-  const [stdin, setStdin] = useState(EXAMPLES[DEFAULT_EXAMPLE].stdin);
-  const [standard, setStandard] = useState('c17');
-  const [example, setExample] = useState(DEFAULT_EXAMPLE);
+  const initial = useRef(
+    loadDraft() ?? {
+      code: EXAMPLES[DEFAULT_EXAMPLE].code,
+      stdin: EXAMPLES[DEFAULT_EXAMPLE].stdin,
+      standard: 'c17',
+      restored: false,
+    },
+  ).current;
+  const [code, setCode] = useState(initial.code);
+  const [stdin, setStdin] = useState(initial.stdin);
+  const [standard, setStandard] = useState(initial.standard);
+  const [example, setExample] = useState(initial.restored ? '' : DEFAULT_EXAMPLE);
   const [tab, setTab] = useState<'console' | 'io'>('console');
   const [output, setOutput] = useState('Click Run to see the output.\n');
   const [diagnostics, setDiagnostics] = useState('');
@@ -85,21 +94,13 @@ export default function App() {
   }, [code]);
 
   useEffect(() => {
-    (async () => {
+    if (!window.location.hash) return;
+    void (async () => {
       const shared = await decodeShare(window.location.hash);
-      if (shared) {
-        setCode(shared.code);
-        setStdin(shared.stdin);
-        setExample('');
-        return;
-      }
-      const draft = loadDraft();
-      if (draft) {
-        setCode(draft.code);
-        setStdin(draft.stdin);
-        setStandard(draft.standard);
-        setExample('');
-      }
+      if (!shared) return;
+      setCode(shared.code);
+      setStdin(shared.stdin);
+      setExample('');
     })();
   }, []);
 
@@ -262,7 +263,7 @@ export default function App() {
       <main className="workspace">
         <section className="pane editor-pane">
           <div className="pane-header"><span className="tab active">main.c</span><button id="reset" type="button" onClick={handleReset}>Reset</button></div>
-          <div id="editor" className="editor" />
+          <div id="editor" className="editor" ref={editorHost} />
         </section>
         <section className="pane result-pane">
           <div className="pane-header tabs">
