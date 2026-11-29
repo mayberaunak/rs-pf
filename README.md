@@ -1,8 +1,20 @@
 # Raunak's Compiler
 
+[![Static site](https://img.shields.io/badge/Static_site-static-0f766e?style=flat-square)](https://developer.mozilla.org/en-US/docs/Glossary/Static_site)
+[![Clang 21](https://img.shields.io/badge/Clang-21-005A9C?style=flat-square)](https://clang.llvm.org/)
+[![WebAssembly](https://img.shields.io/badge/WebAssembly-runtime-654FF0?style=flat-square)](https://webassembly.org/)
+[![React](https://img.shields.io/badge/Built_with-React-61DAFB?style=flat-square)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/Built_with-TypeScript-3178C6?style=flat-square)](https://www.typescriptlang.org/)
+
 A public C compiler playground by Raunak that runs entirely in the browser. Write C, press **Run**, and see compiler diagnostics and program output without sending your code to a server.
 
-The compilation and execution happen in a Web Worker: Clang 21 (built to WebAssembly by YoWASP) compiles `main.c` to a `wasm32-wasip1` module, and a small WASI shim connects `stdin`, `stdout`, and `stderr` to the page. The site itself is static files only.
+## What it does
+
+Raunak's Compiler is a small playground for trying snippets, learning C, and checking diagnostics without installing a compiler. Pick a standard, type in a program, fill the `stdin` box if needed, and press **Run** to get output, compiler messages, exit code, and elapsed time. The draft is saved locally, and share links let you pass a snippet to someone else.
+
+## How it works
+
+The CodeMirror editor hands the source to a Web Worker, so compilation never blocks the page. Clang 21, built to WebAssembly by YoWASP, compiles `main.c` into a `wasm32-wasip1` module. A small WASI shim wires the program's `stdin`, `stdout`, and `stderr` to the page, and the worker is terminated after five seconds if a program runs too long. The site itself is static files only.
 
 ## Features
 
